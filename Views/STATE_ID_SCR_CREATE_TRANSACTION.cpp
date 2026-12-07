@@ -26,6 +26,25 @@
 #include "localization/STR_CPP.h"
 #include "Servers/Draco.h"
 
+namespace {
+// Store the BTC/USD price for a transaction this screen just created.
+// libnunchuk also writes the price into the PSBT, so copy the new PSBT and the
+// price back into the model: the assisted server must receive that PSBT, and
+// the detail screen must show the price.
+void storeTransactionBtcPrice(const QString &wallet_id, const QTransactionPtr &trans, double btcPrice) {
+    if (!trans || btcPrice <= 0) return;
+    QWarningMessage priceMsg;
+    if (!bridge::nunchukSetTransactionBtcPrice(wallet_id, trans->txid(), btcPrice, priceMsg)) return;
+    QWarningMessage getMsg;
+    nunchuk::Transaction stored = bridge::nunchukGetOriginTransaction(wallet_id, trans->txid(), getMsg);
+    if ((int)EWARNING::WarningType::NONE_MSG != getMsg.type()) return;
+    nunchuk::Transaction tx = trans->nunchukTransaction();
+    tx.set_psbt(stored.get_psbt());
+    tx.set_btc_usd_price(stored.get_btc_usd_price());
+    trans->setNunchukTransaction(tx);
+}
+}
+
 void SCR_CREATE_TRANSACTION_Entry(QVariant msg) {
     AppModel::instance()->startGetEstimatedFee();
     const QVariantMap context = msg.toMap();
@@ -95,6 +114,10 @@ void EVT_CREATE_TRANSACTION_SIGN_REQUEST_HANDLER(QVariant msg) {
                                                                           use_script_path,
                                                                           msgwarning);
                 if(trans && (int)EWARNING::WarningType::NONE_MSG == msgwarning.type()) {
+                    // A fee bump replaces the same payment: keep its original price.
+                    double btcPrice = transaction->btcUsdPrice() > 0 ? transaction->btcUsdPrice()
+                                                                     : AppModel::instance()->btcRates();
+                    storeTransactionBtcPrice(wallet_id, trans, btcPrice);
                     if (auto wallet = AppModel::instance()->walletListPtr()->getWalletById(wallet_id)) {
                         wallet->RbfAsisstedTxs(trans->txid(), trans->psbt());
                     }
@@ -226,6 +249,7 @@ void EVT_CREATE_TRANSACTION_SIGN_REQUEST_HANDLER(QVariant msg) {
                     }
                     if((int)EWARNING::WarningType::NONE_MSG == msgwarning.type()){
                         if(trans){
+                            storeTransactionBtcPrice(wallet_id, trans, AppModel::instance()->btcRates());
                             trans->setKeysetSelected(use_keyset_index, true);
                             trans->setSigningPathSelected(selectedSigningPath, true);
                             trans->setUseScriptPath(use_script_path);
