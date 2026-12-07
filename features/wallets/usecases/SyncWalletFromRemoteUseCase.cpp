@@ -16,11 +16,17 @@ Result<SyncWalletFromRemoteResult> SyncWalletFromRemoteUseCase::execute(const Sy
         QJsonArray walletList = result.value().walletList;
         DBG_INFO << walletList.size();
         WalletsMng->StoreWalletsInfo(walletList);
+        // Group wallets this device already enrolled, read once per sync.
+        QSet<QString> enrolledGroupWalletIds;
+        QWarningMessage groupMsg;
+        for (const auto &groupWallet : bridge::nunchukGetOriginGroupWallets(groupMsg)) {
+            enrolledGroupWalletIds.insert(QString::fromStdString(groupWallet.get_id()));
+        }
         for (const QJsonValue &walletValue : walletList) {
             QJsonObject walletData = walletValue.toObject();
             QString status = walletData.value("status").toString();
             if (status == "ACTIVE" || status == "LOCKED" || status == "REPLACED") {
-                syncWalletFromRemote(walletData);
+                syncWalletFromRemote(walletData, enrolledGroupWalletIds);
             } else if(status == "DELETED") {   
                 QString wallet_id = walletData.value("local_id").toString();             
                 if (bridge::nunchukHasWallet(wallet_id)) {
@@ -37,7 +43,7 @@ Result<SyncWalletFromRemoteResult> SyncWalletFromRemoteUseCase::execute(const Sy
     return Result<SyncWalletFromRemoteResult>::success(ret);
 }
 
-void SyncWalletFromRemoteUseCase::syncWalletFromRemote(const QJsonObject &walletData) {
+void SyncWalletFromRemoteUseCase::syncWalletFromRemote(const QJsonObject &walletData, const QSet<QString> &enrolledGroupWalletIds) {
     walletCached(walletData);
     DBG_INFO << "walletData";
     QString wallet_id = walletData.value("local_id").toString();
@@ -60,7 +66,17 @@ void SyncWalletFromRemoteUseCase::syncWalletFromRemote(const QJsonObject &wallet
         getWallet.set_description(walletData.value("description").toString().toStdString());
         bridge::UpdateWallet(getWallet, msg);
         syncSignerFromRemote(walletData.value("signers").toArray(), getWallet);
-    }    
+    }
+
+    // Enrol multisig wallets from the server in the group service, or their
+    // in-wallet chat fails with WALLET_NOT_FOUND (-7002). RecoverGroupWallet
+    // asks the server first and does nothing for wallets that are not group
+    // wallets. Wallets this device already enrolled are skipped.
+    if (!enrolledGroupWalletIds.contains(wallet_id) && bridge::nunchukHasWallet(wallet_id)) {
+        QWarningMessage rmsg;
+        bridge::RecoverGroupWallet(wallet_id, rmsg);
+        DBG_INFO << "[group-enrol]" << wallet_id << "code:" << rmsg.code() << rmsg.what();
+    }
 }
 
 void SyncWalletFromRemoteUseCase::syncSignerFromRemote(const QJsonArray &signers, std::optional<nunchuk::Wallet> local_wallet) {

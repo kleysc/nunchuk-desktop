@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include "core/usecase/DefineUseCase.h"
 #include <nunchuk.h>
@@ -20,7 +21,7 @@ DEFINE_USECASE_RESULT(SyncWalletFromRemoteResult)
 class SyncWalletFromRemoteUseCase : public core::usecase::AsyncUseCase<SyncWalletFromRemoteUseCase, SyncWalletFromRemoteInput, SyncWalletFromRemoteResult> {
   public:
     core::usecase::Result<SyncWalletFromRemoteResult> execute(const SyncWalletFromRemoteInput &input) override;
-    void syncWalletFromRemote(const QJsonObject &walletData);
+    void syncWalletFromRemote(const QJsonObject &walletData, const QSet<QString> &enrolledGroupWalletIds);
     void syncSignerFromRemote(const QJsonArray &signers, std::optional<nunchuk::Wallet> local_wallet);
     void syncSignerFromRemote(const QJsonObject &signerData, std::optional<nunchuk::Wallet> local_wallet);
     void walletCached(const QJsonObject &walletData);
