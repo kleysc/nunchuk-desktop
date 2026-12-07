@@ -2747,3 +2747,5 @@ var STR_QML_2605 = qsTr("Migrating Guest wallets and keys...")
 var STR_QML_2606 = qsTr("This may take a moment. Please keep the app open.")
 var STR_QML_2607 = qsTr("This account already has wallets or keys. Guest wallets and keys can only be migrated to an account without any wallets or keys.")
 var STR_QML_2608 = qsTr("Guest wallets and keys can't be migrated to this account.")
+// Named rather than numbered so it never collides with a string upstream adds.
+var STR_QML_BTC_USD_PRICE_AT_CREATION = qsTr("BTC/USD price at creation")
