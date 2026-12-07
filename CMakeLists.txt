@@ -83,8 +83,9 @@ endif()
 
 # Definations
 option(LIMIT_SW_SIGNER "Enable Software signer" OFF)
-# Social OAuth uses the system browser. WebEngine remains required by CAPTCHA.
-option(USING_WEBENGINE "Build with WebEngine (currently required by CAPTCHA)" ON)
+# Social OAuth uses the system browser. WebEngine shows the CAPTCHA; without it
+# the app sends requests without a CAPTCHA token and the server decides.
+option(USING_WEBENGINE "Build with WebEngine (needed to show the CAPTCHA)" ON)
 option(USING_AUTO_FEE  "Enable Auto fee selection" ON)
 
 if(USING_AUTO_FEE)
@@ -153,6 +154,9 @@ set(Nunchuk_INC_PATH
 
 # Source
 file(GLOB_RECURSE SOURCES_IFACES	CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ifaces/*.cpp		${CMAKE_SOURCE_DIR}/ifaces/*.h)
+if(NOT USING_WEBENGINE)
+    list(FILTER SOURCES_IFACES EXCLUDE REGEX ".*QCaptchaVerification\\.(cpp|h)$")
+endif()
 file(GLOB_RECURSE SOURCES_MODELS	CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/Models/*.cpp		${CMAKE_SOURCE_DIR}/Models/*.h)
 file(GLOB_RECURSE SOURCES_QAPPENGINE	CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/QAppEngine/*.cpp		${CMAKE_SOURCE_DIR}/QAppEngine/*.h)
 file(GLOB_RECURSE SOURCES_QSCANNER	CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/QRScanner/*.cpp		${CMAKE_SOURCE_DIR}/QRScanner/*.h)
@@ -290,6 +294,7 @@ target_link_libraries (${PROJECT_NAME} PUBLIC
     Qt6::QuickControls2
 )
 if(USING_WEBENGINE)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE USING_WEBENGINE)
     target_link_libraries (${PROJECT_NAME} PUBLIC Qt6::WebEngineWidgets)
 endif()
 

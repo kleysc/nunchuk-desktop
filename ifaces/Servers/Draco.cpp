@@ -26,7 +26,9 @@
 #include <QtConcurrent>
 #include <QUrlQuery>
 #include <QSysInfo>
+#ifdef USING_WEBENGINE
 #include "Servers/QCaptchaVerification.h"
+#endif
 #include "ViewsEnums.h"
 #include "localization/STR_CPP.h"
 #include <QSysInfo>
@@ -5926,6 +5928,15 @@ bool Draco::TimeLockConvert(const QJsonObject& requestBody, QJsonObject &result)
 
 void Draco::requireCaptchaVerification(std::function<void()> onSuccess, std::function<void()> onCancel)
 {
+#ifndef USING_WEBENGINE
+    // Built without WebEngine: the CAPTCHA can't be shown. Retrying without a
+    // token would get the same response again, so stop and tell the user.
+    Q_UNUSED(onSuccess);
+    AppModel::instance()->showToast(-1, "This build can't show the CAPTCHA the server asked for. Use a build with WebEngine to continue.", EWARNING::WarningType::ERROR_MSG);
+    if (onCancel) {
+        onCancel();
+    }
+#else
     auto *captcha = new QCaptchaVerification();
 
     QPointer<QCaptchaVerification> safeCaptcha = captcha;
@@ -5955,4 +5966,5 @@ void Draco::requireCaptchaVerification(std::function<void()> onSuccess, std::fun
         });
 
     captcha->startVerifyCaptcha();
+#endif
 }
